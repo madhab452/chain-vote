@@ -31,6 +31,7 @@
   }
 
   function setCredential(c) {
+    if (receiptHash && c.token !== votedToken) clearReceipt(); // a different ballot: allow it to vote
     cred = c; store(KEY, c);
     $('#cred').value = c.token + '.' + c.signature;
     refreshState();
@@ -56,7 +57,7 @@
       }
     } else if (saved) { unstore(KEY); }
     const receipt = store('chainvote.receipt');
-    if (receipt && receipt.election_id === info.election_id) showReceipt(receipt.hash);
+    if (receipt && receipt.election_id === info.election_id) showReceipt(receipt.hash, receipt.token || (cred && cred.token));
     refreshState();
   }
 
@@ -98,14 +99,27 @@
 
   /* ---- step 2: cast vote ---- */
   let receiptHash = null;
+  let votedToken = null; // the token the receipt belongs to
 
-  function showReceipt(hash) {
+  function showReceipt(hash, token) {
     receiptHash = hash;
+    votedToken = token;
 
     $('#receipt').textContent = hash;
     $('#card3').classList.remove('locked');
     $('#checkBtn').disabled = false;
     $('#voteBtn').disabled = true;
+  }
+
+  /** Forget the previous ballot's receipt and reset steps 2 and 3. */
+  function clearReceipt() {
+    receiptHash = votedToken = null;
+    unstore('chainvote.receipt');
+    $('#voteForm').reset();
+    $('#receipt').textContent = '—';
+    $('#card3').classList.add('locked');
+    $('#checkBtn').disabled = true;
+    [$('#voteMsg'), $('#recMsg')].forEach((el) => { el.className = ''; el.textContent = ''; });
   }
 
   $('#voteForm').addEventListener('submit', async (ev) => {
@@ -149,12 +163,13 @@
 
       const receipt = {
         election_id: info.election_id,
-        hash: result.receipt
+        hash: result.receipt,
+        token: cred.token
       };
 
       store('chainvote.receipt', receipt);
 
-      showReceipt(result.receipt);
+      showReceipt(result.receipt, receipt.token);
 
       msg(
         out,
