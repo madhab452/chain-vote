@@ -196,7 +196,7 @@ class ElectionNode:
         return block
 
     def close_election(self) -> Dict[str, Any]:
-        """Mine what is queued, then close voting.
+        """Mine all queued votes, then close voting.
 
         Returns:
             The block holding the close transaction.
@@ -207,7 +207,8 @@ class ElectionNode:
         with self.lock:
             if self.contract.status != "open":
                 raise ContractError("Election is not open")
-            self.mine_pending()
+            while self.pending:  # one block holds at most MAX_BLOCK_TXS votes
+                self.mine_pending()
             tx = make_tx("ELECTION_CLOSE", {"note": "voting closed"})
             self.contract.apply_tx(tx)
             return self._append([tx])

@@ -205,7 +205,7 @@
         msg(
           $('#recMsg'),
           'warn',
-          'Your vote is waiting to be included in a block. Ask the administrator to mine pending votes.'
+          'Your vote is waiting to be included in a block. This happens automatically within a few seconds, so check again shortly.'
         );
       } else {
         msg(

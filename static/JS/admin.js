@@ -38,14 +38,24 @@
     } catch (e) { box.hidden = true; msg(out, 'bad', e.message); }
   });
 
-  $('#mineBtn').addEventListener('click', async () => {
-    try { const r = await api('admin/mine', { admin: token, body: {} }); msg($('#ctlMsg'), 'ok', r.mined ? 'Mined block #' + r.block + '.' : 'Nothing to mine.'); await refresh(); }
-    catch (e) { msg($('#ctlMsg'), 'bad', e.message); }
-  });
-  $('#closeBtn').addEventListener('click', async () => {
-    if (!window.confirm('Close the election? No more votes will be accepted.')) return;
-    try { const r = await api('admin/close', { admin: token, body: {} }); msg($('#ctlMsg'), 'ok', 'Election closed in block #' + r.block + '.'); await refresh(); }
-    catch (e) { msg($('#ctlMsg'), 'bad', e.message); }
+  const MIN_SPIN_MS = 600; // mining takes milliseconds, so keep the spinner up long enough to see
+
+  /** Run a mining request with a spinner, with the button off so it can't be sent twice. */
+  async function mining(label, path, done) {
+    const out = $('#ctlMsg'), close = $('#closeBtn');
+    close.disabled = true;
+    msg(out, 'warn', '');
+    out.append(h('span', { class: 'spinner', 'aria-hidden': 'true' }), label);
+    try {
+      const [r] = await Promise.all([api(path, { admin: token, body: {} }), new Promise((ok) => setTimeout(ok, MIN_SPIN_MS))]);
+      msg(out, 'ok', done(r));
+      await refresh(); // leaves the button off once the election is closed
+    } catch (e) { msg(out, 'bad', e.message); close.disabled = false; }
+  }
+
+  $('#closeBtn').addEventListener('click', () => {
+    if (!window.confirm('Mine all pending votes and close the election? No more votes will be accepted.')) return;
+    mining('Mining pending votes and closing…', 'admin/close', (r) => (r.mined_votes ? 'Mined ' + r.mined_votes + ' pending vote(s).' : 'Nothing to mine.') + ' Election closed in block #' + r.block + '.');
   });
   $('#newForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
