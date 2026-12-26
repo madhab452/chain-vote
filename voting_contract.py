@@ -16,6 +16,7 @@ A vote is valid when
 """
 import json
 import re
+from typing import AbstractSet, Any, Dict, List
 
 from blind_sig import verify
 from blockchain import sha256_hex
@@ -26,20 +27,36 @@ ELECTION_ID_RE = re.compile(r"^[0-9a-f]{16}$")
 
 
 class ContractError(Exception):
-    def __init__(self, message, code="invalid"):
+    def __init__(self, message: str, code: str = "invalid") -> None:
+        """Create a rule violation.
+
+        Args:
+            message: text shown to the caller.
+            code: short machine-readable reason.
+        """
         super().__init__(message)
         self.code = code
 
 
-def vote_message(election_id, token):
+def vote_message(election_id: str, token: str) -> bytes:
+    """Return "<election_id>:<token>" as bytes, the message the registrar signs."""
     return f"{election_id}:{token}".encode()
 
 
-def nullifier_of(election_id, token):
+def nullifier_of(election_id: str, token: str) -> str:
+    """Return the value that marks a token as used."""
     return sha256_hex(f"nullifier|{election_id}|{token}")
 
 
-def validate_config(cfg):
+def validate_config(cfg: Any) -> None:
+    """Check an election configuration.
+
+    Args:
+        cfg: decoded body of an ELECTION_CONFIG transaction.
+
+    Raises:
+        ContractError: if any field is missing or invalid.
+    """
     if not isinstance(cfg, dict):
         raise ContractError("Election config must be an object")
     if not isinstance(cfg.get("election_id"), str) or not ELECTION_ID_RE.match(cfg["election_id"]):
@@ -64,7 +81,8 @@ def validate_config(cfg):
 
 
 class VotingContract:
-    def __init__(self):
+    def __init__(self) -> None:
+        """Create a contract with no election configured."""
         self.config = None
         self.status = "uninitialized"  # uninitialized -> open -> closed
         self.nullifiers = set()
@@ -72,8 +90,19 @@ class VotingContract:
         self.total = 0
         self._n = self._e = None
 
-    def validate_vote(self, data, pending_nullifiers=frozenset()):
-        """Pure check. Returns the vote's nullifier or raises ContractError."""
+    def validate_vote(self, data: Any, pending_nullifiers: AbstractSet[str] = frozenset()) -> str:
+        """Check a vote without changing any state.
+
+        Args:
+            data: untrusted vote with candidate_id, token and signature.
+            pending_nullifiers: nullifiers of votes queued but not yet in a block.
+
+        Returns:
+            The vote's nullifier.
+
+        Raises:
+            ContractError: if the vote breaks a rule.
+        """
         if self.status != "open":
             raise ContractError("The election is not open for voting", "closed")
         if not isinstance(data, dict) or set(data) != {"candidate_id", "token", "signature"}:
@@ -93,7 +122,15 @@ class VotingContract:
             raise ContractError("This ballot credential has already been used", "double_vote")
         return nullifier
 
-    def apply_tx(self, tx):
+    def apply_tx(self, tx: Any) -> None:
+        """Validate a transaction and update the state with it.
+
+        Args:
+            tx: dict with "type" and "data" (JSON string).
+
+        Raises:
+            ContractError: if the transaction is malformed or not allowed now.
+        """
         if not isinstance(tx, dict):
             raise ContractError("Malformed transaction", "malformed")
         try:
@@ -122,7 +159,8 @@ class VotingContract:
         else:
             raise ContractError(f"Unknown transaction type {kind!r}")
 
-    def results(self):
+    def results(self) -> Dict[str, Any]:
+        """Return the tally; the election must be configured."""
         return {
             "status": self.status,
             "total": self.total,
@@ -133,7 +171,18 @@ class VotingContract:
         }
 
     @classmethod
-    def replay(cls, chain):
+    def replay(cls, chain: List[Dict[str, Any]]) -> "VotingContract":
+        """Rebuild the state from a chain.
+
+        Args:
+            chain: list of blocks.
+
+        Returns:
+            A new contract with every transaction applied.
+
+        Raises:
+            ContractError: if a transaction is rejected.
+        """
         contract = cls()
         for block in chain:
             for tx in block["transactions"]:

@@ -171,8 +171,10 @@ def make_handler(node, admin_token):
                 block = node.mine_pending()
                 return self._json({"mined": bool(block), "block": block["index"] if block else None})
             if path == "/api/admin/close":
-                block = node.close_election()
-                return self._json({"closed": True, "block": block["index"]})
+                with node.lock:  # so no vote can arrive between the count and the close
+                    waiting = len(node.pending)
+                    block = node.close_election()
+                return self._json({"closed": True, "block": block["index"], "mined_votes": waiting})
             if path == "/api/admin/election":
                 try:
                     node.create_election(body.get("title"), body.get("candidates"))

@@ -42,7 +42,7 @@ ChainVote is an educational, local blockchain voting prototype built with a Pyth
 4. **Blind-signature request:** The browser blinds the message using the registrar's RSA public key and sends the blinded value with the voter ID and access code to the registration endpoint.
 5. **Authorization:** The registrar validates the voter and access code, ensures the voter has not already received a credential, and signs the blinded value. The registrar does not receive the original unblinded token.
 6. **Vote submission:** The browser unblinds the signature and submits the candidate ID, token, and signature. The voting rules verify the signature and check that the token's nullifier has not already been used.
-7. **Mining:** A valid vote becomes a pending transaction. An administrator mines pending transactions into a block. The block is linked to the previous block and protected by proof of work.
+7. **Mining:** A valid vote becomes a pending transaction. The server mines pending transactions into a block every 5 seconds. The block is linked to the previous block and protected by proof of work.
 8. **Verification:** The voter can use the transaction receipt to check its status. The public audit page downloads and independently verifies the ledger and recomputes the tally in the browser.
 
 ## Technology
@@ -158,8 +158,8 @@ A resumed election keeps its own difficulty.
 2. Authenticate using the administrator token supplied by the running application.
 3. Add eligible voter IDs. Share each generated access code with its intended voter through a safe, separate channel.
 4. Confirm the election title and candidate list.
-5. After votes have been submitted, mine pending transactions.
-6. Close the election when voting should end.
+5. Submitted votes are mined automatically.
+6. When voting should end, click **Mine pending votes and close election**.
 
 ### Voter workflow
 
@@ -276,7 +276,7 @@ Use the local `http://127.0.0.1` address rather than opening the HTML file direc
 
 ### A vote is pending
 
-A submitted vote may remain pending until an administrator mines the pending transactions. Check its receipt again after mining.
+A submitted vote stays pending for up to about 5 seconds, until the server mines it. Check its receipt again.
 
 ### A receipt cannot be found
 

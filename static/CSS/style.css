@@ -183,6 +183,16 @@ button.danger {
     border-color: var(--bad); 
     color: #fff; 
 }
+button.success { 
+    background: transparent; 
+    border-color: var(--ok); 
+    color: var(--ok); 
+}
+button.small { 
+    font-size: .85rem; 
+    padding: 6px 12px; 
+    border-radius: 8px; 
+}
 button:disabled { 
     opacity: .5; 
     cursor: not-allowed; 
@@ -190,3 +200,11 @@ button:disabled {
 button + button { 
     margin-left: 8px; 
 }
+
+/* spinner shown while mining */
+.spinner {
+  display: inline-block; width: 1em; height: 1em; margin-right: .5em; vertical-align: -.15em;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
