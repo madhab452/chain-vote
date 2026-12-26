@@ -3,6 +3,7 @@ import json
 import os
 import secrets
 import threading
+from typing import Any, Dict, List, Optional
 
 from blind_sig import load_or_create_key, public_key_hex
 from blockchain import GENESIS_PREV, make_tx, mine_block, validate_chain
@@ -15,7 +16,18 @@ DEFAULT_CANDIDATES = ["Alice Johnson", "Bob Smith", "Carla Mendes"]
 
 
 class ElectionNode:
-    def __init__(self, data_dir="data", difficulty=3, key_bits=2048, seed_demo=True):
+    def __init__(self, data_dir: str = "data", difficulty: int = 3, key_bits: int = 2048, seed_demo: bool = True) -> None:
+        """Load the saved election, or create one.
+
+        Args:
+            data_dir: folder for the key, voters and chain.
+            difficulty: proof-of-work digits for a new election.
+            key_bits: registrar key length for a new key.
+            seed_demo: add ten demo voters to a new election with no voters.
+
+        Raises:
+            RuntimeError: if the stored chain is invalid.
+        """
         self.data_dir = data_dir
         os.makedirs(data_dir, exist_ok=True)
         self.difficulty = difficulty
@@ -36,7 +48,12 @@ class ElectionNode:
                 self._seed_demo_voters()
 
     # lifecycle
-    def _load_chain(self):
+    def _load_chain(self) -> None:
+        """Read chain.json, validate it and replay it.
+
+        Raises:
+            RuntimeError: if the chain is unreadable or fails validation.
+        """
         try:
             with open(self.chain_path, "r", encoding="utf-8") as f:
                 chain = json.load(f)
@@ -54,16 +71,19 @@ class ElectionNode:
         self.difficulty = cfg["difficulty"]
         self._reindex()
 
-    def _reindex(self):
+    def _reindex(self) -> None:
+        """Rebuild the map from transaction hash to block index."""
         self.tx_index = {tx["hash"]: b["index"] for b in self.chain for tx in b["transactions"]}
 
-    def _save(self):
+    def _save(self) -> None:
+        """Write the chain to a temporary file, then rename it into place."""
         tmp = self.chain_path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(self.chain, f, indent=2)
         os.replace(tmp, self.chain_path)
 
-    def _seed_demo_voters(self):
+    def _seed_demo_voters(self) -> None:
+        """Add voters V001 to V010 and write their codes to demo_voters.txt."""
         lines = ["Demo voters (created on first start). Delete data/ to start fresh.", ""]
         for i in range(1, 11):
             vid = f"V{i:03d}"
@@ -71,7 +91,17 @@ class ElectionNode:
         with open(os.path.join(self.data_dir, "demo_voters.txt"), "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
 
-    def create_election(self, title, candidate_names, reset_voters=True):
+    def create_election(self, title: Any, candidate_names: Any, reset_voters: bool = True) -> None:
+        """Replace the chain with a new election.
+
+        Args:
+            title: text of 1 to 100 characters.
+            candidate_names: list of 2 to 20 unique names.
+            reset_voters: let every voter get a new credential.
+
+        Raises:
+            ValueError: if the title or the names are invalid.
+        """
         title = (title or "").strip() if isinstance(title, str) else ""
         if not (1 <= len(title) <= 100):
             raise ValueError("Title must be 1-100 characters")
@@ -102,21 +132,36 @@ class ElectionNode:
             self._save()
 
     # votes
-    def submit_vote(self, payload):
-        """Validate against chain + mempool and queue. Returns the tx hash (the receipt)."""
+    def submit_vote(self, payload: Any) -> str:
+        """Validate a vote against the chain and the queue, then queue it.
+
+        Args:
+            payload: untrusted vote with candidate_id, token and signature.
+
+        Returns:
+            The transaction hash, which is the voter's receipt.
+
+        Raises:
+            ContractError: if the vote is rejected.
+        """
         with self.lock:
+            # Raises ContractError if the vote is invalid. The nullifier identifies the ballot credential,
+            # so checking queued votes too stops it being used twice before the next block is mined.
             nullifier = self.contract.validate_vote(payload, self.pending_nullifiers)
             tx = make_tx(
                 "VOTE",
                 {"candidate_id": payload["candidate_id"], "token": payload["token"], "signature": payload["signature"]},
             )
+            # Queue the vote for the next block and mark its credential as used,
+            # so a second vote with it is rejected while this one is still pending.
             self.pending.append(tx)
             self.pending_nullifiers.add(nullifier)
             return tx["hash"]
 
-    def mine_pending(self):
-        """Mine all queued votes into one block. Transactions are ordered by hash so the
-        block reveals nothing about the order in which people voted."""
+    def mine_pending(self) -> Optional[Dict[str, Any]]:
+        """Mine queued votes into one block. Transactions are ordered by hash so the
+        block reveals nothing about the order in which people voted.
+        """
         with self.lock:
             if not self.pending:
                 return None
@@ -140,7 +185,8 @@ class ElectionNode:
                 return None
             return self._append(accepted)
 
-    def _append(self, txs):
+    def _append(self, txs: List[Dict[str, str]]) -> Dict[str, Any]:
+        """Mine a block from accepted transactions, add it to the chain and save."""
         prev = self.chain[-1]
         block = mine_block(prev["index"] + 1, prev["hash"], txs, self.difficulty)
         self.chain.append(block)
@@ -149,7 +195,15 @@ class ElectionNode:
         self._save()
         return block
 
-    def close_election(self):
+    def close_election(self) -> Dict[str, Any]:
+        """Mine what is queued, then close voting.
+
+        Returns:
+            The block holding the close transaction.
+
+        Raises:
+            ContractError: if the election is not open.
+        """
         with self.lock:
             if self.contract.status != "open":
                 raise ContractError("Election is not open")
@@ -159,7 +213,8 @@ class ElectionNode:
             return self._append([tx])
 
     # reads
-    def find_tx(self, tx_hash):
+    def find_tx(self, tx_hash: str) -> Dict[str, Any]:
+        """Look up a receipt: pending, unknown, or confirmed with block and confirmations."""
         with self.lock:
             if any(t["hash"] == tx_hash for t in self.pending):
                 return {"status": "pending"}
@@ -168,17 +223,20 @@ class ElectionNode:
                 return {"status": "unknown"}
             return {"status": "confirmed", "block": idx, "confirmations": len(self.chain) - idx}
 
-    def snapshot(self):
+    def snapshot(self) -> List[Dict[str, Any]]:
+        """Return a copy of the list of blocks."""
         with self.lock:
             return list(self.chain)
 
-    def results(self):
+    def results(self) -> Dict[str, Any]:
+        """Return the tally; the election must be configured."""
         with self.lock:
             out = self.contract.results()
             out.update(blocks=len(self.chain), head_hash=self.chain[-1]["hash"], pending=len(self.pending))
             return out
 
-    def info(self):
+    def info(self) -> Dict[str, Any]:
+        """Return the election's configuration and counts for the web pages."""
         with self.lock:
             cfg = self.contract.config
             return {

@@ -10,30 +10,36 @@ Hashing rules (mirrored exactly in static/lib.js so the browser can audit the ch
 import hashlib
 import json
 import time
+from typing import Any, Dict, List, Optional, Union
 
 GENESIS_PREV = "0" * 64
 
 
-def sha256_hex(data):
+def sha256_hex(data: Union[str, bytes]) -> str:
+    """Return the SHA-256 of text (as UTF-8) or bytes, as 64 hex characters."""
     if isinstance(data, str):
         data = data.encode("utf-8")
     return hashlib.sha256(data).hexdigest()
 
 
-def canonical_json(obj):
+def canonical_json(obj: Any) -> str:
+    """Serialize to compact JSON with sorted keys, so equal objects hash the same."""
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
-def tx_hash(tx_type, data):
+def tx_hash(tx_type: str, data: str) -> str:
+    """Return SHA256("<type>|<data>") in hex."""
     return sha256_hex(f"{tx_type}|{data}")
 
 
-def make_tx(tx_type, obj):
+def make_tx(tx_type: str, obj: Any) -> Dict[str, str]:
+    """Build a transaction: type, data as a JSON string, and hash."""
     data = canonical_json(obj)
     return {"type": tx_type, "data": data, "hash": tx_hash(tx_type, data)}
 
 
-def merkle_root(hashes):
+def merkle_root(hashes: List[str]) -> str:
+    """Combine transaction hashes pair by pair into one root hash."""
     if not hashes:
         return sha256_hex("")
     layer = list(hashes)
@@ -44,12 +50,19 @@ def merkle_root(hashes):
     return layer[0]
 
 
-def block_hash(index, timestamp, prev_hash, root, nonce):
+def block_hash(index: int, timestamp: int, prev_hash: str, root: str, nonce: int) -> str:
+    """Hash a block header; `root` is the merkle root of its transactions."""
     return sha256_hex(f"{index}|{timestamp}|{prev_hash}|{root}|{nonce}")
 
 
-def mine_block(index, prev_hash, txs, difficulty, timestamp=None):
-    """Proof of work: find a nonce so the block hash starts with `difficulty` zeros."""
+def mine_block(
+    index: int,
+    prev_hash: str,
+    txs: List[Dict[str, str]],
+    difficulty: int,
+    timestamp: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Proof of work: find a nonce so the hash starts with `difficulty` zeros."""
     ts = int(time.time() * 1000) if timestamp is None else int(timestamp)
     root = merkle_root([t["hash"] for t in txs])
     prefix = "0" * difficulty
@@ -70,8 +83,8 @@ def mine_block(index, prev_hash, txs, difficulty, timestamp=None):
     }
 
 
-def validate_chain(chain, difficulty):
-    """Return a list of {"block": i, "error": msg}. Empty list means the chain is intact."""
+def validate_chain(chain: Any, difficulty: int) -> List[Dict[str, Any]]:
+    """Return {"block", "error"} entries; an empty list means the chain is intact."""
     errors = []
     if not isinstance(chain, list) or not chain:
         return [{"block": 0, "error": "chain is empty"}]

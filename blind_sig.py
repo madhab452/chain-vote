@@ -16,9 +16,11 @@ import json
 import math
 import os
 import secrets
+from typing import Dict, List, Tuple
 
 
-def _sieve(limit):
+def _sieve(limit: int) -> List[int]:
+    """List all primes up to and including `limit`."""
     flags = bytearray([1]) * (limit + 1)
     flags[0:2] = b"\x00\x00"
     for i in range(2, int(limit ** 0.5) + 1):
@@ -30,8 +32,8 @@ def _sieve(limit):
 _SMALL_PRIMES = _sieve(3000)
 
 
-def is_probable_prime(n, rounds=40):
-    """Miller-Rabin primality test."""
+def is_probable_prime(n: int, rounds: int = 40) -> bool:
+    """Miller-Rabin test: False means composite, True means very likely prime."""
     if n < 2:
         return False
     for p in _SMALL_PRIMES:
@@ -57,7 +59,8 @@ def is_probable_prime(n, rounds=40):
     return True
 
 
-def generate_prime(bits):
+def generate_prime(bits: int) -> int:
+    """Generate a random probable prime of `bits` bits."""
     while True:
         # top two bits set so that p*q always has the full bit length
         candidate = secrets.randbits(bits) | (1 << (bits - 1)) | (1 << (bits - 2)) | 1
@@ -65,7 +68,8 @@ def generate_prime(bits):
             return candidate
 
 
-def generate_keypair(bits=2048, e=65537):
+def generate_keypair(bits: int = 2048, e: int = 65537) -> Dict[str, int]:
+    """Generate an RSA key pair as {n, e, d}."""
     while True:
         p, q = generate_prime(bits // 2), generate_prime(bits // 2)
         if p == q:
@@ -94,8 +98,8 @@ def fdh(message: bytes, n: int) -> int:
     return int.from_bytes(out[: k - 1], "big")
 
 
-def blind(message: bytes, n: int, e: int):
-    """Voter side: returns (blinded_message, r). Keep r secret."""
+def blind(message: bytes, n: int, e: int) -> Tuple[int, int]:
+    """Voter side: return (blinded_message, r). Keep r secret."""
     h = fdh(message, n)
     while True:
         r = secrets.randbelow(n - 2) + 2
@@ -105,14 +109,26 @@ def blind(message: bytes, n: int, e: int):
 
 
 def sign_blinded(blinded: int, d: int, n: int) -> int:
-    """Registrar side."""
+    """Registrar side: sign a blinded message.
+
+    Args:
+        blinded: value received from the voter.
+        d: private exponent.
+        n: RSA modulus.
+
+    Returns:
+        The blind signature.
+
+    Raises:
+        ValueError: if blinded is not between 1 and n.
+    """
     if not (1 < blinded < n):
         raise ValueError("blinded message out of range")
     return pow(blinded, d, n)
 
 
 def unblind(blind_signature: int, r: int, n: int) -> int:
-    """Voter side."""
+    """Voter side: return the signature on the original message, using r from blind()."""
     return (blind_signature * pow(r, -1, n)) % n
 
 
@@ -124,7 +140,8 @@ def verify(message: bytes, signature: int, n: int, e: int) -> bool:
 
 
 # ---------------------------------------------------------------- key storage
-def load_or_create_key(path, bits=2048):
+def load_or_create_key(path: str, bits: int = 2048) -> Dict[str, int]:
+    """Read the key file, or generate a key and save it; `bits` applies to a new key."""
     if os.path.exists(path):
         with open(path, "r", encoding="utf-8") as f:
             return {k: int(v, 16) for k, v in json.load(f).items()}
@@ -136,5 +153,6 @@ def load_or_create_key(path, bits=2048):
     return key
 
 
-def public_key_hex(key):
+def public_key_hex(key: Dict[str, int]) -> Dict[str, str]:
+    """Return the public part of a key, n and e, in hex."""
     return {"n": format(key["n"], "x"), "e": format(key["e"], "x")}
