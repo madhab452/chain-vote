@@ -57,7 +57,7 @@ class Registrar:
         tmp = self.path + ".tmp"
         os.makedirs(os.path.dirname(os.path.abspath(self.path)), exist_ok=True)
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self.voters, f)
+            json.dump(self.voters, f, indent=2)
         os.replace(tmp, self.path)
 
     # admin

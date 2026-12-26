@@ -60,7 +60,7 @@ class ElectionNode:
     def _save(self):
         tmp = self.chain_path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self.chain, f)
+            json.dump(self.chain, f, indent=2)
         os.replace(tmp, self.chain_path)
 
     def _seed_demo_voters(self):

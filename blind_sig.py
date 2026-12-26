@@ -132,7 +132,7 @@ def load_or_create_key(path, bits=2048):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump({k: format(v, "x") for k, v in key.items()}, f)
+        json.dump({k: format(v, "x") for k, v in key.items()}, f, indent=2)
     return key
 
 
