@@ -126,7 +126,7 @@ On the audit page, only the receipt lookup works at present. The browser audit a
 
 Press `Ctrl+C` to stop the server.
 
-The first start creates the election. Later starts resume it, with its votes, voters, keys and admin token. Votes still pending when the server stops (up to about 5 seconds' worth) are not saved.
+The first start creates the election. Later starts resume it, with its votes, voters, keys and admin token. Stopping the server with `Ctrl+C` or `kill` first mines any pending votes, so they are kept. A forced kill (`kill -9`), a crash or a power cut loses votes not yet mined.
 
 The server keeps its state in `data/`, which git ignores.
 

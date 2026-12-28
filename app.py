@@ -21,6 +21,7 @@ import mimetypes
 import os
 import re
 import secrets
+import signal
 import socket
 import sys
 import threading
@@ -274,6 +275,18 @@ def start_miner(node, interval):
     threading.Thread(target=loop, daemon=True).start()
 
 
+def stop_on_signals():
+    """Make Ctrl+C, kill and a closed terminal all raise KeyboardInterrupt."""
+    def stop(signum, frame):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGINT, stop)
+    signal.signal(signal.SIGTERM, stop)
+    hup = getattr(signal, "SIGHUP", None)  # not on Windows
+    if hup is not None and signal.getsignal(hup) != signal.SIG_IGN:  # leave nohup working
+        signal.signal(hup, stop)
+
+
 def build_server(host, port, node, admin_token):
     return ThreadingHTTPServer((host, port), make_handler(node, admin_token))
 
@@ -323,8 +336,16 @@ def main():
         print(f"  Demo voter IDs and access codes: {demo}")
     print("\n  Ctrl+C to stop.\n", flush=True)
     try:
+        stop_on_signals()
         server.serve_forever()
     except KeyboardInterrupt:
+        pass
+    finally:
+        for name in ("SIGINT", "SIGTERM", "SIGHUP"):  # a second signal must not cut mining short
+            if hasattr(signal, name):
+                signal.signal(getattr(signal, name), signal.SIG_IGN)
+        server.server_close()
+        node.shutdown()
         print("\nStopped.")
 
 

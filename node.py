@@ -38,6 +38,7 @@ class ElectionNode:
         self.chain = []
         self.pending = []
         self.pending_nullifiers = set()
+        self.stopping = False
         self.tx_index = {}
         self.contract = VotingContract()
         if os.path.exists(self.chain_path):
@@ -145,6 +146,8 @@ class ElectionNode:
             ContractError: if the vote is rejected.
         """
         with self.lock:
+            if self.stopping:  # a vote queued now would be lost
+                raise ContractError("Server is stopping. Submit your vote again after it restarts.")
             # Raises ContractError if the vote is invalid. The nullifier identifies the ballot credential,
             # so checking queued votes too stops it being used twice before the next block is mined.
             nullifier = self.contract.validate_vote(payload, self.pending_nullifiers)
@@ -194,6 +197,13 @@ class ElectionNode:
             self.tx_index[tx["hash"]] = block["index"]
         self._save()
         return block
+
+    def shutdown(self) -> None:
+        """Refuse new votes, then mine all queued ones so a restart keeps them."""
+        with self.lock:
+            self.stopping = True
+            while self.pending:  # one block holds at most MAX_BLOCK_TXS votes
+                self.mine_pending()
 
     def close_election(self) -> Dict[str, Any]:
         """Mine all queued votes, then close voting.
