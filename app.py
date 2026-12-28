@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Blockchain voting server: JSON API + static vanilla-JS UI. Standard library only.
 
-    python3 app.py                      # new election on http://127.0.0.1:8000
+    python3 app.py                      # resume the saved election on http://127.0.0.1:8000
+    python3 app.py --new                # back up the saved election, start a new one
     python3 app.py --port 9000 --difficulty 4 --data mydata
     python3 app.py --resume <id>        # back up current state, restore election <id>
 
@@ -284,7 +285,10 @@ def main():
     ap.add_argument("--data", default=os.path.join(BASE, "data"))
     ap.add_argument("--difficulty", type=int, default=3, help="leading zero hex digits required (0-8)")
     ap.add_argument("--mine-interval", type=float, default=5.0, help="seconds between automatic blocks")
-    ap.add_argument("--resume", metavar="ID",
+    which = ap.add_mutually_exclusive_group()
+    which.add_argument("--new", action="store_true",
+                       help="start a new election; the current one is backed up")
+    which.add_argument("--resume", metavar="ID",
                        help="restore a previous election by its id; the current one is backed up")
     args = ap.parse_args()
 
@@ -294,7 +298,7 @@ def main():
             resume_election(args.data, args.resume)
         except ValueError as e:
             sys.exit(str(e))
-    else:  # every plain start is a new election
+    elif args.new:
         backup = archive_state(args.data)
         if backup:
             print(f"Previous election moved to {backup}", flush=True)
@@ -302,7 +306,10 @@ def main():
     first_run = not os.path.exists(os.path.join(args.data, "registrar_key.json"))
     if first_run:
         print("First start: generating a 2048-bit registrar key (a few seconds)...", flush=True)
-    node = ElectionNode(args.data, args.difficulty)
+    try:
+        node = ElectionNode(args.data, args.difficulty)
+    except RuntimeError as e:
+        sys.exit(f"{e}\nUse --new to back it up and start a new election.")
     token = load_admin_token(args.data)
     start_miner(node, args.mine_interval)
     server = build_server(args.host, args.port, node, token)

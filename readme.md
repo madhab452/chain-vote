@@ -107,7 +107,7 @@ python3 --version
 python3 app.py
 ```
 
-Starting takes a few seconds. It creates a registrar key, an election, an admin token and ten demo voters (`V001` to `V010`).
+The first start takes a few seconds. It creates a registrar key, an election, an admin token and ten demo voters (`V001` to `V010`).
 
 4. Get your login details from the data directory:
 
@@ -126,9 +126,17 @@ On the audit page, only the receipt lookup works at present. The browser audit a
 
 Press `Ctrl+C` to stop the server.
 
-Every start without `--resume` creates a new election, with a new registrar key, admin token and demo voters. The previous election is moved to `data/backup-<election-id>/`. Voters you added yourself are not carried over.
+The first start creates the election. Later starts resume it, with its votes, voters, keys and admin token. Votes still pending when the server stops (up to about 5 seconds' worth) are not saved.
 
 The server keeps its state in `data/`, which git ignores.
+
+### Start a new election
+
+```bash
+python3 app.py --new
+```
+
+This creates a new election, with a new registrar key, admin token and demo voters. The previous election is moved to `data/backup-<election-id>/`. Voters you added yourself are not carried over.
 
 ### Resume a previous election
 
@@ -138,7 +146,7 @@ Each election has an id of 16 characters. The server prints it when it starts. S
 python3 app.py --resume <election-id>
 ```
 
-To continue an election after a restart, resume it with its id. The current election is moved to a backup folder, and the chosen one is restored with its votes, voters, keys and admin token. If the id is not found, the command lists the saved ids and changes nothing.
+The current election is moved to a backup folder, and the chosen one is restored with its votes, voters, keys and admin token. If the id is not found, the command lists the saved ids and changes nothing.
 
 An election replaced from the admin page is not backed up, so it cannot be resumed.
 
