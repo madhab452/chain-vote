@@ -28,7 +28,7 @@
       <p class="lead" style="margin-top:8px">A credential lets you vote from any device or network, for example to keep the credential request and the vote apart in time or location. <b>Anyone holding it can vote with it, so keep it secret.</b></p>
       <label for="cred">Credential</label>
       <textarea id="cred" spellcheck="false" placeholder="token.signature"></textarea>
-      <button type="button" class="secondary" id="importBtn">Use this credential</button>
+      <button type="button" id="importBtn">Use this credential</button>
       <div id="credMsg" role="status"></div>
     </details>
   </section>
@@ -48,7 +48,7 @@
     <div class="step"><span class="num" id="num3">3</span><h2>Your receipt</h2></div>
     <p class="lead">Keep this receipt. It is the hash of your vote transaction, and it contains nothing that identifies you. You can check later that it was included in the chain.</p>
     <div class="mono" id="receipt">—</div>
-    <button type="button" class="secondary" id="checkBtn" disabled>Check status</button>
+    <button type="button" id="checkBtn" disabled>Check status</button>
     <div id="recMsg" role="status"></div>
     <p class="lead" style="margin-top:14px">Want proof the final tally is honest? <a href="verify.html">Audit the whole chain in your browser →</a></p>
   </section>

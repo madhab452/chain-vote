@@ -165,33 +165,15 @@ textarea {
 
 button, .btn { 
     font: inherit; 
+    font-size: .85rem; 
     font-weight: 600; 
-    padding: 10px 18px; 
-    border-radius: 10px; 
+    padding: 6px 12px; 
+    border-radius: 8px; 
     border: 1px solid var(--accent);
     background: var(--accent); 
     color: var(--accent-ink); 
     cursor: pointer; 
     margin-top: 14px; 
-}
-button.secondary { 
-    background: transparent; 
-    color: var(--accent);
- }
-button.danger { 
-    background: var(--bad); 
-    border-color: var(--bad); 
-    color: #fff; 
-}
-button.success { 
-    background: transparent; 
-    border-color: var(--ok); 
-    color: var(--ok); 
-}
-button.small { 
-    font-size: .85rem; 
-    padding: 6px 12px; 
-    border-radius: 8px; 
 }
 button:disabled { 
     opacity: .5; 
